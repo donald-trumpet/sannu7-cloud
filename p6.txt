@@ -1,7 +1,0 @@
-[main 355a9b6] Add crash-stack screen (SannuApp handler + CrashActivity) to diagnose launch crash
- 3 files changed, 51 insertions(+)
- create mode 100644 app/src/main/java/com/sannu7/harness/CrashActivity.java
- create mode 100644 app/src/main/java/com/sannu7/harness/SannuApp.java
-To https://github.com/donald-trumpet/sannu7-cloud.git
-   99a388b..355a9b6  main -> main
-EXIT=0
