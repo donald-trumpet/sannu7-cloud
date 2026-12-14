@@ -1,11 +1,18 @@
-# Cloud terminal VM — run this on Oracle Cloud Always Free / Railway / a $0 VPS.
-#   docker compose -f docker-compose.terminal.yml up -d
-# Then set terminal_endpoint in the app's sannu7-cloud.json to http(s)://YOUR-VM:8000
-# Phone sends only command text (~100 bytes); stdout comes back as text.
+# Cloud terminal VM — run this on Oracle Cloud Always Free (ARM, Ubuntu 22.04+).
+#   mkdir -p /opt/terminal && cd /opt/terminal   (put this file here as docker-compose.yml)
+#   docker compose up -d
+#   curl http://localhost:8000/health        <- verify
+# Open TCP 8000 in Oracle Cloud Security List (Ingress 0.0.0.0/0), then in the
+# Sannu7 app set terminal_endpoint=http(s)://YOUR-VM:8000 in sannu7-cloud.json
+# and terminal_api_key to the same secret. Phone sends only command text.
 services:
   open-terminal:
-    image: python:3.12-slim
-    command: ["bash", "-lc", "pip install -q open-terminal && open-terminal run --host 0.0.0.0 --port 8000 --api-key my-secret"]
+    image: ghcr.io/open-webui/open-terminal:latest
+    container_name: open-terminal
+    restart: unless-stopped
     ports:
       - "8000:8000"
-    restart: unless-stopped
+    volumes:
+      - ./sandbox:/home/user
+    environment:
+      - OPEN_TERMINAL_API_KEY=your-secret-key-here
