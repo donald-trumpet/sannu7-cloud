@@ -125,25 +125,49 @@ public class CloudClient {
         StringBuilder out = new StringBuilder();
         out.append("Research \"").append(query).append("\": ").append(urls.size()).append(" source(s) found to read (target ").append(n).append(")\n");
         if (cfg.jinaKey.trim().isEmpty()) out.append("Note: no Jina key = r.jina.ai limits to 20 reads/min; 100+ will be slow/throttled. Add the free key for 500 RPM.\n");
-        int i = 0, ok = 0;
-        for (String u : urls) {
-            i++;
-            if (progress != null) progress.accept("research " + i + "/" + urls.size() + " " + u);
-            try {
-                String body;
-                java.io.File f = cacheDir == null ? null : new java.io.File(cacheDir, "f_" + sha1(u) + ".md");
-                if (f != null && f.exists()) {
-                    body = readCacheFile(f);
-                } else {
-                    body = fetch(u, 600);
-                    if (f != null) writeCacheFile(f, body);
+        // Read pages concurrently (4 at a time — enough to avoid serial timeouts
+        // without hammering r.jina.ai's rate limit), results kept in source order.
+        java.util.List<String> urlList = new ArrayList<>(urls);
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(4);
+        java.util.concurrent.atomic.AtomicInteger doneCount = new java.util.concurrent.atomic.AtomicInteger(0);
+        java.util.List<java.util.concurrent.Future<String>> futs = new ArrayList<>();
+        for (String u : urlList) {
+            futs.add(ex.submit(() -> {
+                try {
+                    String body;
+                    java.io.File f = cacheDir == null ? null : new java.io.File(cacheDir, "f_" + sha1(u) + ".md");
+                    if (f != null && f.exists()) {
+                        body = readCacheFile(f);
+                    } else {
+                        body = fetch(u, 600);
+                        if (f != null) writeCacheFile(f, body);
+                    }
+                    return body;
+                } catch (Exception e) {
+                    return null;
+                } finally {
+                    if (progress != null) progress.accept("research " + doneCount.incrementAndGet() + "/" + urlList.size() + " " + u);
                 }
+            }));
+        }
+        ex.shutdown();
+        int i = 0, ok = 0;
+        for (int idx = 0; idx < urlList.size(); idx++) {
+            String u = urlList.get(idx);
+            i++;
+            String body;
+            try {
+                body = futs.get(idx).get();
+            } catch (Exception e) {
+                body = null;
+            }
+            if (body == null) {
+                out.append("\n[").append(i).append("] ").append(u).append(" FAILED\n");
+            } else {
                 ok++;
                 String excerpt = body.replace('\n', ' ').trim();
                 if (excerpt.length() > 300) excerpt = excerpt.substring(0, 300);
                 out.append("\n[").append(i).append("] ").append(u).append("\n").append(excerpt).append("\n");
-            } catch (Exception e) {
-                out.append("\n[").append(i).append("] ").append(u).append(" FAILED ").append(e).append("\n");
             }
             if (out.length() > 45000) { out.append("\n...[output capped]"); break; }
         }
@@ -219,10 +243,20 @@ public class CloudClient {
         OutputStream os = c.getOutputStream();
         os.write(payload); os.close();
         String raw = readCapped(c);
-        // open-terminal may reply JSON {stdout/output/result} or plain text — handle both.
+        // open-terminal replies JSON {stdout, stderr, exit_code} — surface all three.
+        // Plain-text replies are passed through untouched.
         try {
             JSONObject o = new JSONObject(raw);
-            for (String k : new String[]{"stdout", "output", "result", "text"}) {
+            if (o.has("stdout") || o.has("stderr") || o.has("exit_code")) {
+                StringBuilder sb = new StringBuilder();
+                String so = o.optString("stdout", "");
+                if (!so.isEmpty()) sb.append(so);
+                String se = o.optString("stderr", "");
+                if (!se.isEmpty()) sb.append(sb.length() > 0 ? "\n[stderr] " : "[stderr] ").append(se);
+                if (o.has("exit_code")) sb.append("\n[exit ").append(o.optInt("exit_code", 0)).append("]");
+                return sb.toString();
+            }
+            for (String k : new String[]{"output", "result", "text"}) {
                 if (o.has(k)) return o.optString(k, raw);
             }
         } catch (Exception ignored) {
