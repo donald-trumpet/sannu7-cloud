@@ -9,10 +9,12 @@
         </intent>
     </queries>
     <application
+        android:name=".SannuApp"
         android:label="Sannu7 Cloud"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="true"
         android:usesCleartextTraffic="true">
+        <activity android:name=".CrashActivity" android:exported="true" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
