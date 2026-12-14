@@ -35,7 +35,35 @@ public class SannuApp extends Application {
                 Intent i = new Intent(this, CrashActivity.class);
                 i.putExtra("stack", sw.toString());
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                startActivity(i);
+                // Direct launch (may be blocked by background-activity limits on some Android versions)
+                try { startActivity(i); } catch (Exception ignored3) {
+                }
+                // Fallback that always works: a notification carrying the full stack.
+                // Tapping it opens CrashActivity (with Copy stack), and the expanded
+                // notification itself shows the top frames for a screenshot.
+                try {
+                    android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null) {
+                        if (android.os.Build.VERSION.SDK_INT >= 26) {
+                            nm.createNotificationChannel(new android.app.NotificationChannel(
+                                    "crash", "Crashes", android.app.NotificationManager.IMPORTANCE_HIGH));
+                        }
+                        android.app.Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26
+                                ? new android.app.Notification.Builder(this, "crash")
+                                : new android.app.Notification.Builder(this);
+                        android.app.PendingIntent pi = android.app.PendingIntent.getActivity(
+                                this, 4242, i,
+                                android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+                        b.setSmallIcon(android.R.drawable.stat_notify_error)
+                                .setContentTitle("Sannu7 Cloud crashed — tap for stack trace")
+                                .setContentText("Tap to open the crash screen")
+                                .setStyle(new android.app.Notification.BigTextStyle().bigText(sw.toString()))
+                                .setContentIntent(pi)
+                                .setAutoCancel(true);
+                        nm.notify(4242, b.build());
+                    }
+                } catch (Exception ignored3) {
+                }
             } catch (Exception ignored) {
             }
             android.os.Process.killProcess(android.os.Process.myPid());
