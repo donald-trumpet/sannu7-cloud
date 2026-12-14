@@ -47,7 +47,14 @@ public class MainActivity extends Activity {
         extDir = new File(base, "extensions");
         configFile = new File(base, "sannu7-cloud.json");
         seedExamples();
-        reloadConfig(false);
+        try {
+            reloadConfig(false);
+        } catch (Throwable t) {
+            // Never let config loading kill launch: fall back to built-in defaults.
+            cfg = new CloudConfig();
+            cloud = new CloudClient(cfg);
+            window = new CloudClient.Window(4);
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -121,8 +128,8 @@ public class MainActivity extends Activity {
         log(cloud.meterLine());
         log("Rules: " + countFiles(rulesDir, ".txt") + " txt, Extensions: " + countFiles(extDir, ".zip") + " zip");
         handleIntent(getIntent());
-        startWatchers();
-        initShizuku();
+        try { startWatchers(); } catch (Throwable ignored) { }
+        try { initShizuku(); } catch (Throwable ignored) { }
     }
 
     void reloadConfig(boolean announce) {
@@ -247,7 +254,7 @@ public class MainActivity extends Activity {
             };
             extObserver.startWatching();
             log("Auto-apply ON: edited rule/extension files apply without taps. (sh rules go to the cloud terminal.)");
-        } catch (Exception e) {
+        } catch (Throwable e) {
             log("Auto-apply watcher failed: " + e);
         }
     }
@@ -393,7 +400,7 @@ public class MainActivity extends Activity {
                         + "Use 'localsh' only for device file ops. Network work belongs in fetch/search/cloudsh." + NL
                         + "Code extensions: zip with extension.dex + extension.txt (entry=<fully.qualified.Main>) implementing com.sannu7.harness.SannuExtension." + NL);
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         }
     }
 

@@ -53,7 +53,7 @@ public class CloudConfig {
                 c.slidingWindow = Math.max(1, Math.min(20, o.optInt("sliding_window", c.slidingWindow)));
                 c.localTermux = o.optBoolean("local_termux", c.localTermux);
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         }
         return c;
     }
