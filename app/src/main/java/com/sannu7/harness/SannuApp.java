@@ -14,14 +14,23 @@ public class SannuApp extends Application {
             try {
                 StringWriter sw = new StringWriter();
                 e.printStackTrace(new PrintWriter(sw));
+                // Write the stack to every writable place we can — including the
+                // shared backups folder — so it can be retrieved without the user
+                // having to read a crash screen.
+                java.util.List<java.io.File> targets = new java.util.ArrayList<>();
                 try {
                     java.io.File dir = getExternalFilesDir(null);
-                    if (dir != null) {
-                        java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, "crash.txt"));
+                    if (dir != null) targets.add(new java.io.File(dir, "crash.txt"));
+                } catch (Exception ignored2) {
+                }
+                targets.add(new java.io.File("/storage/emulated/0/backups/crash-sannu7.txt"));
+                for (java.io.File f : targets) {
+                    try {
+                        java.io.FileOutputStream o = new java.io.FileOutputStream(f);
                         o.write(sw.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                         o.close();
+                    } catch (Exception ignored2) {
                     }
-                } catch (Exception ignored2) {
                 }
                 Intent i = new Intent(this, CrashActivity.class);
                 i.putExtra("stack", sw.toString());
