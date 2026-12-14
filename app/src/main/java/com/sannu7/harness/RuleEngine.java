@@ -327,7 +327,11 @@ public class RuleEngine {
         try {
             if (!Shizuku.pingBinder()) return null;
             if (!(Shizuku.isPreV11() || Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED)) return null;
-            Process p = Shizuku.newProcess(new String[]{"/system/bin/sh", "-c", cmd}, null, workDir == null ? null : workDir.getAbsolutePath());
+            // Shizuku.newProcess is private in api 13.1.5 — call it reflectively
+            // so elevated (uid 2000) execution still works; any failure falls back to local sh.
+            java.lang.reflect.Method m = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+            m.setAccessible(true);
+            Process p = (Process) m.invoke(null, new String[]{"/system/bin/sh", "-c", cmd}, null, workDir == null ? null : workDir.getAbsolutePath());
             return "[shizuku uid2000] " + readProcess(p);
         } catch (Exception e) {
             return null;
