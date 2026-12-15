@@ -113,10 +113,10 @@ public class RuleEngine {
             applySetting(c, rest);
         } else if (cmd.equals("fetch")) {
             if (c.cloud == null) { c.say("fetch unavailable: cloud not initialised"); return; }
-            c.say("fetch (cloud r.jina.ai, cached)> " + rest + NL + c.cloud.fetchCached(rest) + NL + c.cloud.meterLine());
+            c.say("fetch (cloud r.jina.ai)> " + rest + NL + c.cloud.fetchCached(rest) + NL + c.cloud.meterLine());
         } else if (cmd.equals("search")) {
             if (c.cloud == null) { c.say("search unavailable: cloud not initialised"); return; }
-            c.say("search (cloud s.jina.ai, cached)> " + rest + NL + c.cloud.searchCached(rest) + NL + c.cloud.meterLine());
+            c.say("search (cloud s.jina.ai)> " + rest + NL + c.cloud.searchCached(rest) + NL + c.cloud.meterLine());
         } else if (cmd.equals("research")) {
             if (c.cloud == null) { c.say("research unavailable: cloud not initialised"); return; }
             int n = 100; String q = rest;
@@ -126,7 +126,7 @@ public class RuleEngine {
                 catch (Exception ignored) { }
             }
             final int nn = n; final String qq = q;
-            c.say("research x" + nn + " (cloud, cached)> " + qq + NL
+            c.say("research x" + nn + " (cloud)> " + qq + NL
                     + c.cloud.research(qq, nn, s -> c.say(s)) + NL + c.cloud.meterLine());
         } else if (cmd.equals("chat")) {
             if (c.cloud == null || c.window == null) { c.say("chat unavailable: cloud not initialised"); return; }
@@ -138,15 +138,18 @@ public class RuleEngine {
             if (c.cloud == null) { c.say("cloudsh unavailable: cloud not initialised"); return; }
             c.say("cloudsh (remote terminal)> " + rest + NL + c.cloud.execRemote(rest) + NL + c.cloud.meterLine());
         } else if (cmd.equals("sh")) {
-            // CLOUD FIRST: sh runs on the remote terminal VM, never locally,
-            // unless sannu7-cloud.json explicitly sets local_termux=true.
-            if (c.cfg != null && !c.cfg.localTermux && c.cloud != null) {
-                c.say("sh -> cloud terminal> " + rest + NL + c.cloud.execRemote(rest) + NL + c.cloud.meterLine());
-            } else {
-                c.say("sh> " + rest + NL + execShell(rest, c.filesDir));
+            // CLOUD-ONLY (always): sh runs on the remote terminal VM, never on
+            // this phone, regardless of local_termux in sannu7-cloud.json.
+            // No local fallback: an unconfigured terminal is an error, not a
+            // silent on-device shell touching phone storage.
+            if (c.cloud == null) { c.say("sh unavailable: cloud not initialised (cloud-only, no local fallback)"); return; }
+            if (c.cfg == null || c.cfg.terminalEndpoint.trim().isEmpty()) {
+                c.say("sh cloud-only: terminal_endpoint NOT SET in sannu7-cloud.json — set it (see Cloud setup help). No local shell will run."); return;
             }
+            c.say("sh -> cloud terminal> " + rest + NL + c.cloud.execRemote(rest) + NL + c.cloud.meterLine());
         } else if (cmd.equals("localsh")) {
-            c.say("localsh (on-device, explicit)> " + rest + NL + execShell(rest, c.filesDir));
+            // Cloud-only mode: on-device shell is disabled on purpose.
+            c.say("localsh DISABLED (cloud-only mode): use 'sh' / 'cloudsh' so commands run on the cloud terminal, never on this phone."); return;
         } else if (cmd.equals("acc")) {
             boolean ok = SannuAccessibilityService.request(rest);
             c.say(ok ? "accessibility queued: " + rest : "accessibility OFF - enable Sannu7 in Settings, Accessibility");

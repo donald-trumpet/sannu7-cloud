@@ -2,7 +2,9 @@ package com.sannu7.harness;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -25,8 +27,9 @@ public class CloudClient {
     // session data meter (bytes actually moved over the radio, approx)
     public long sentBytes = 0;
     public long recvBytes = 0;
-    // local cache: a page fetched once costs 0 data on every later read
-    public java.io.File cacheDir;
+    // CLOUD-ONLY: no cacheDir / no web cache on phone storage. Every fetch,
+    // search, chat and terminal call goes to the cloud; repeats re-fetch
+    // in the cloud instead of reading/writing files on this phone.
 
     public CloudClient(CloudConfig cfg) { this.cfg = cfg; }
 
@@ -42,70 +45,27 @@ public class CloudClient {
         public Msg(String r, String c) { role = r; content = c; }
     }
 
-    static String sha1(String s) {
-        try {
-            java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-1");
-            byte[] h = d.digest(s.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : h) sb.append(String.format("%02x", b));
-            return sb.toString();
-        } catch (Exception e) {
-            return String.valueOf(s.hashCode());
-        }
-    }
-
-    String readCacheFile(java.io.File f) throws Exception {
-        java.io.FileInputStream in = new java.io.FileInputStream(f);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096];
-        int n;
-        while ((n = in.read(buf)) != -1 && out.size() < MAX_READ) out.write(buf, 0, Math.min(n, MAX_READ - out.size()));
-        in.close();
-        return new String(out.toByteArray(), StandardCharsets.UTF_8);
-    }
-
-    void writeCacheFile(java.io.File f, String s) {
-        try {
-            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
-            o.write(s.getBytes(StandardCharsets.UTF_8));
-            o.close();
-        } catch (Exception ignored) {
-        }
-    }
-
-    /** fetch with local cache: second read of the same URL = 0 KB. */
+    /** Cloud-only fetch (name kept for callers). Nothing is stored on the phone. */
     public String fetchCached(String url) throws Exception {
-        if (cacheDir != null) {
-            java.io.File f = new java.io.File(cacheDir, "f_" + sha1(url.trim()) + ".md");
-            if (f.exists()) return "[cached locally — 0 KB]\n" + readCacheFile(f);
-            String body = fetch(url);
-            writeCacheFile(f, body);
-            return body;
-        }
         return fetch(url);
     }
 
+    /** Cloud-only search. Nothing is stored on the phone. */
     public String searchCached(String query) throws Exception {
-        if (cacheDir != null) {
-            java.io.File f = new java.io.File(cacheDir, "s_" + sha1(query.trim()) + ".txt");
-            if (f.exists()) return "[cached locally — 0 KB]\n" + readCacheFile(f);
-            String body = search(query);
-            writeCacheFile(f, body);
-            return body;
-        }
         return search(query);
     }
 
     /**
      * Research: search the cloud once, then read up to n result pages through
-     * r.jina.ai at 600 tokens/page (~2.4 KB each on the phone, all cached).
-     * n=100 ≈ 240 KB, n=500 ≈ 1.2 MB of Jio data — and 0 KB on any repeat.
+     * r.jina.ai at 600 tokens/page (~2.4 KB each on the phone).
+     * n=100 ≈ 240 KB, n=500 ≈ 1.2 MB of data. Cloud-only: no phone-storage
+     * cache, so a repeat run re-reads in the cloud.
      * Needs a Jina key for s.jina.ai; keyless r.jina.ai is capped at 20 RPM.
      */
     public String research(String query, int n, ConsumerLike progress) throws Exception {
         n = Math.max(1, Math.min(500, n));
         // Harvest URLs from several query angles until we have n unique sources
-        // (one search alone returns only a handful). Every search is cached locally.
+        // (one search alone returns only a handful). Cloud-only: no local cache.
         String[] suffixes = {"", " guide", " documentation", " examples", " tutorial",
                 " review", " specification", " github", " forum", " 2026", " vs", " faq"};
         java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
@@ -134,15 +94,7 @@ public class CloudClient {
         for (String u : urlList) {
             futs.add(ex.submit(() -> {
                 try {
-                    String body;
-                    java.io.File f = cacheDir == null ? null : new java.io.File(cacheDir, "f_" + sha1(u) + ".md");
-                    if (f != null && f.exists()) {
-                        body = readCacheFile(f);
-                    } else {
-                        body = fetch(u, 600);
-                        if (f != null) writeCacheFile(f, body);
-                    }
-                    return body;
+                    return fetch(u, 600); // cloud-only: never phone storage
                 } catch (Exception e) {
                     return null;
                 } finally {
@@ -265,7 +217,23 @@ public class CloudClient {
     }
 
     // ---------- chat: OpenAI-compatible, sliding window only ----------
-    public String chat(List<Msg> window) throws Exception {
+    /** Live delta callback for streaming chat (null = silent, blocking style). */
+    public interface TokenSink { void onToken(String delta); }
+
+    public String chat(List<Msg> window) throws Exception { return chat(window, null); }
+
+    /**
+     * Streaming-first chat. GPT only *felt* fast in Sannu7 because this used to
+     * send stream:false and wait for the COMPLETE reply: perceived wait =
+     * queue + every token. On gpt-4o-mini that is ~2s; on a free model
+     * (shared queue, ~15-30 tok/s) it is 30-60s of blank screen. Streaming
+     * makes perceived wait = queue + first token on any model, like the
+     * GPT/AndroidHarness apps. max_tokens caps the tail, and OpenRouter
+     * free models additionally get provider sort=throughput (fastest free
+     * provider first, instead of whichever queued provider answers).
+     * Falls back to one blocking call if a provider ignores stream:true.
+     */
+    public String chat(List<Msg> window, TokenSink sink) throws Exception {
         if (cfg.llmEndpoint.trim().isEmpty()) {
             return "CHAT LLM NOT SET — set llm_endpoint in sannu7-cloud.json to any OpenAI-compatible"
                     + " /v1/chat/completions URL (+ llm_api_key), then tap Reload.\n"
@@ -277,18 +245,97 @@ public class CloudClient {
             o.put("role", m.role); o.put("content", m.content);
             msgs.put(o);
         }
-        JSONObject body = new JSONObject();
-        body.put("model", cfg.llmModel);
-        body.put("messages", msgs);
-        body.put("stream", false);
-        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
-        if (payload.length > 12 * 1024) return "window too large (" + payload.length
+        JSONObject base = new JSONObject();
+        base.put("model", cfg.llmModel);
+        base.put("messages", msgs);
+        if (cfg.llmMaxTokens > 0) base.put("max_tokens", cfg.llmMaxTokens);
+        if (cfg.llmEndpoint.contains("openrouter.ai")) {
+            JSONObject prov = new JSONObject();
+            prov.put("sort", "throughput");
+            base.put("provider", prov);
+        }
+        int probe = base.toString().getBytes(StandardCharsets.UTF_8).length;
+        if (probe > 12 * 1024) return "window too large (" + probe
                 + " B) — sliding window should prevent this. Start a New chat.";
+        if (cfg.llmStream || sink != null) {
+            try {
+                String streamed = chatStreaming(base, sink);
+                if (streamed != null && !streamed.trim().isEmpty()) return streamed;
+            } catch (Exception ignored) {
+                // Provider rejects SSE (or died mid-stream with nothing shown):
+                // one blocking retry below, same as the old behaviour.
+            }
+        }
+        return chatBlocking(base);
+    }
+
+    /** SSE streaming: parse `data: {choices:[{delta:{content}}]}` lines live. */
+    private String chatStreaming(JSONObject base, TokenSink sink) throws Exception {
+        JSONObject body = new JSONObject(base.toString());
+        body.put("stream", true);
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
         sentBytes += payload.length + 300;
         HttpURLConnection c = (HttpURLConnection) new URL(cfg.llmEndpoint.trim()).openConnection();
         c.setRequestMethod("POST");
         c.setDoOutput(true);
-        c.setConnectTimeout(20000); c.setReadTimeout(120000);
+        c.setConnectTimeout(10000); c.setReadTimeout(60000);
+        c.setRequestProperty("Content-Type", "application/json");
+        if (!cfg.llmApiKey.trim().isEmpty())
+            c.setRequestProperty("Authorization", "Bearer " + cfg.llmApiKey.trim());
+        // No Accept-Encoding: gzip here — gzipped SSE is buffered by proxies
+        // until a chunk fills up, which kills the live-token effect.
+        c.setRequestProperty("Accept", "text/event-stream");
+        c.setRequestProperty("Cache-Control", "no-cache");
+        c.setRequestProperty("Connection", "keep-alive");
+        OutputStream os = c.getOutputStream();
+        os.write(payload); os.close();
+        if (c.getResponseCode() >= 400) return readCapped(c);
+        StringBuilder full = new StringBuilder();
+        BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
+        try {
+            String line;
+            while ((line = br.readLine()) != null) {
+                recvBytes += line.length() + 1;
+                String data = line.trim();
+                if (data.isEmpty()) continue;
+                if (data.startsWith("data:")) data = data.substring(5).trim();
+                else if (!data.startsWith("{")) continue; // SSE event:/id:/comments
+                if ("[DONE]".equals(data)) break;
+                try {
+                    JSONArray ch = new JSONObject(data).optJSONArray("choices");
+                    if (ch == null || ch.length() == 0) continue;
+                    JSONObject choice = ch.getJSONObject(0);
+                    String content = "";
+                    JSONObject delta = choice.optJSONObject("delta");
+                    if (delta != null) content = textOf(delta.opt("content"));
+                    if (content.isEmpty()) {
+                        JSONObject message = choice.optJSONObject("message");
+                        if (message != null) content = textOf(message.opt("content"));
+                    }
+                    if (content.isEmpty()) content = textOf(choice.opt("text"));
+                    if (!content.isEmpty()) {
+                        full.append(content);
+                        if (sink != null) sink.onToken(content);
+                        if (full.length() > MAX_READ * 4) break;
+                    }
+                } catch (Exception ignored) { /* keep-alive chunk / partial line */ }
+            }
+        } finally {
+            try { br.close(); } catch (Exception ignored) { }
+        }
+        return full.toString();
+    }
+
+    /** Original whole-reply path: fallback, and llm_stream=false. */
+    private String chatBlocking(JSONObject base) throws Exception {
+        JSONObject body = new JSONObject(base.toString());
+        body.put("stream", false);
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+        sentBytes += payload.length + 300;
+        HttpURLConnection c = (HttpURLConnection) new URL(cfg.llmEndpoint.trim()).openConnection();
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setConnectTimeout(10000); c.setReadTimeout(120000);
         c.setRequestProperty("Content-Type", "application/json");
         if (!cfg.llmApiKey.trim().isEmpty())
             c.setRequestProperty("Authorization", "Bearer " + cfg.llmApiKey.trim());
@@ -301,13 +348,30 @@ public class CloudClient {
             JSONArray ch = o.optJSONArray("choices");
             if (ch != null && ch.length() > 0) {
                 JSONObject m = ch.getJSONObject(0).optJSONObject("message");
-                if (m != null) return m.optString("content", raw);
-                return ch.getJSONObject(0).optString("text", raw);
+                if (m != null) return textOf(m.opt("content"));
+                return textOf(ch.getJSONObject(0).opt("text"));
             }
             if (o.has("error")) return "LLM error: " + o.optString("error", raw);
         } catch (Exception ignored) {
         }
         return raw;
+    }
+
+    /** Content may be a plain string or content-parts [{type:text,text:..}]. */
+    static String textOf(Object o) {
+        if (o == null) return "";
+        if (o instanceof String) return (String) o;
+        if (o instanceof JSONArray) {
+            JSONArray a = (JSONArray) o;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject p = a.optJSONObject(i);
+                if (p != null) sb.append(p.optString("text", p.optString("content", "")));
+                else sb.append(textOf(a.opt(i)));
+            }
+            return sb.toString();
+        }
+        return String.valueOf(o);
     }
 
     /** Read at most MAX_READ bytes (gunzipping if needed). This cap is the data saver. */

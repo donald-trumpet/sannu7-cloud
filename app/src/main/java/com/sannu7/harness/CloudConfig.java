@@ -25,10 +25,18 @@ public class CloudConfig {
     public String llmEndpoint = "";          // e.g. https://api.openai.com/v1/chat/completions
     public String llmApiKey = "";
     public String llmModel = "gpt-4o-mini";
+    // Speed parity with GPT: stream tokens as they arrive (first token in ~1-3s
+    // instead of staring at a blank screen for the whole reply) and cap reply
+    // length, so a slow/free model cannot ramble for 60s on one answer.
+    public boolean llmStream = true;
+    public int llmMaxTokens = 1024; // 0 = server default (slow on free models)
 
     // conversation
     public int slidingWindow = 4;            // messages kept for upload. No compaction loop.
-    public boolean localTermux = false;      // false = sh always goes to cloud terminal
+    // CLOUD-ONLY, always: sh/cloudsh/fetch/search/chat run in the cloud.
+    // local_termux in the JSON is deliberately IGNORED (kept only so old
+    // config files still parse) — there is no on-phone shell or web cache.
+    public boolean localTermux = false;
 
     public File file;
 
@@ -50,8 +58,10 @@ public class CloudConfig {
                 c.llmEndpoint = o.optString("llm_endpoint", c.llmEndpoint);
                 c.llmApiKey = o.optString("llm_api_key", c.llmApiKey);
                 c.llmModel = o.optString("llm_model", c.llmModel);
+                c.llmStream = o.optBoolean("llm_stream", c.llmStream);
+                c.llmMaxTokens = o.optInt("llm_max_tokens", c.llmMaxTokens);
                 c.slidingWindow = Math.max(1, Math.min(20, o.optInt("sliding_window", c.slidingWindow)));
-                c.localTermux = o.optBoolean("local_termux", c.localTermux);
+                c.localTermux = false; // cloud-only: ignore any local_termux:true
             }
         } catch (Throwable ignored) {
         }
@@ -76,6 +86,8 @@ public class CloudConfig {
                 + "  \"llm_endpoint\": \"\",\n"
                 + "  \"llm_api_key\": \"\",\n"
                 + "  \"llm_model\": \"gpt-4o-mini\",\n"
+                + "  \"llm_stream\": true,\n"
+                + "  \"llm_max_tokens\": 1024,\n"
                 + "  \"sliding_window\": 4,\n"
                 + "  \"local_termux\": false\n"
                 + "}\n";
@@ -91,7 +103,8 @@ public class CloudConfig {
                 + "     uvx open-terminal@latest run --host 0.0.0.0 --port 8000 --api-key my-secret\n"
                 + "   Then set terminal_endpoint to that URL. Phone sends only the command text.\n"
                 + "3) Chat LLM (optional): any OpenAI-compatible /v1/chat/completions URL + key.\n"
-                + "4) local_termux stays false = 'sh' rules run on the VM, never on this phone.\n"
+                + "   Free Muse Ember 1.1 speeds up with llm_stream:true + llm_max_tokens:1024: tokens show live, and OpenRouter auto-routes to its fastest provider. Example: llm_endpoint=https://openrouter.ai/api/v1/chat/completions , llm_model=meta/muse-ember-1.1:free\n"
+                + "4) CLOUD-ONLY always: 'sh' rules run on the VM, never on this phone (local_termux is ignored, localsh is disabled, and fetch/search keep no cache on phone storage).\n"
                 + "Data: each action is ~1-10 KB on the phone. Pages are fetched on Jina servers.";
     }
 }

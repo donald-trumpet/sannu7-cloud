@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
     static final String NL = String.valueOf((char) 10);
     TextView logView;
     TextView statusView;
+    TextView liveView; // streaming tokens, shown as they arrive (GPT-style)
     EditText inputView;
     File rulesDir;
     File extDir;
@@ -73,6 +74,12 @@ public class MainActivity extends Activity {
         statusView = new TextView(this);
         statusView.setTextSize(13);
         root.addView(statusView);
+
+        liveView = new TextView(this);
+        liveView.setTextSize(14);
+        liveView.setMovementMethod(new ScrollingMovementMethod());
+        liveView.setVisibility(View.GONE);
+        root.addView(liveView, new LinearLayout.LayoutParams(-1, 0, 0.35f));
 
         inputView = new EditText(this);
         inputView.setHint("Message LLM, or a URL for Fetch, words for Search, a command for Terminal…");
@@ -135,8 +142,8 @@ public class MainActivity extends Activity {
     void reloadConfig(boolean announce) {
         cfg = CloudConfig.load(configFile);
         cloud = new CloudClient(cfg);
-        cloud.cacheDir = new File(getFilesDir(), "webcache");
-        cloud.cacheDir.mkdirs();
+        // CLOUD-ONLY: no webcache dir on phone storage. Fetch/search/research
+        // always go to the cloud (see CloudClient.fetchCached/searchCached).
         window = new CloudClient.Window(cfg.slidingWindow);
         if (announce) refreshStatus();
     }
@@ -158,13 +165,26 @@ public class MainActivity extends Activity {
         if (s.isEmpty()) { toast("Type a message first"); return; }
         inputView.setText("");
         runBg(() -> {
+            StringBuilder live = new StringBuilder();
+            long[] lastUi = {0};
+            setLive("AI: waiting for first token… (free models queue; tokens appear live once streaming)");
             try {
                 window.add("user", s);
-                String reply = cloud.chat(window.msgs());
+                String reply = cloud.chat(window.msgs(), delta -> {
+                    live.append(delta);
+                    long now = System.currentTimeMillis();
+                    if (now - lastUi[0] >= 150) { // throttle: token-rate UI updates only
+                        lastUi[0] = now;
+                        String snap = live.toString();
+                        setLive("AI: " + (snap.length() > 4000 ? snap.substring(snap.length() - 4000) : snap));
+                    }
+                });
                 window.add("assistant", reply);
                 log("You: " + s + NL + "AI: " + reply + NL + cloud.meterLine());
             } catch (Exception e) {
                 log("Chat failed: " + e + NL + cloud.meterLine());
+            } finally {
+                setLive("");
             }
             refreshStatus();
         });
@@ -175,7 +195,7 @@ public class MainActivity extends Activity {
         if (s.isEmpty()) { toast("Paste a URL, then tap Fetch URL"); return; }
         runBg(() -> {
             try {
-                log("Fetch (r.jina.ai, cloud, cached) " + s + NL + cloud.fetchCached(s) + NL + cloud.meterLine());
+                log("Fetch (r.jina.ai, cloud) " + s + NL + cloud.fetchCached(s) + NL + cloud.meterLine());
             } catch (Exception e) {
                 log("Fetch failed: " + e + NL + cloud.meterLine());
             }
@@ -188,7 +208,7 @@ public class MainActivity extends Activity {
         if (s.isEmpty()) { toast("Type search words, then tap Search"); return; }
         runBg(() -> {
             try {
-                log("Search (s.jina.ai, cloud, cached) " + s + NL + cloud.searchCached(s) + NL + cloud.meterLine());
+                log("Search (s.jina.ai, cloud) " + s + NL + cloud.searchCached(s) + NL + cloud.meterLine());
             } catch (Exception e) {
                 log("Search failed: " + e + NL + cloud.meterLine());
             }
@@ -211,7 +231,7 @@ public class MainActivity extends Activity {
         final String qq = q;
         runBg(() -> {
             try {
-                log("Research x" + nn + " (cloud reads, 600 tok/page, all cached) " + qq);
+                log("Research x" + nn + " (cloud reads, 600 tok/page, cloud-only, no phone cache) " + qq);
                 log(cloud.research(qq, nn, prog -> log(prog)) + NL + cloud.meterLine());
             } catch (Exception e) {
                 log("Research failed: " + e + NL + cloud.meterLine());
@@ -349,6 +369,14 @@ public class MainActivity extends Activity {
         });
     }
 
+    void setLive(String s) {
+        runOnUiThread(() -> {
+            if (liveView == null) return;
+            liveView.setText(s);
+            liveView.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
+        });
+    }
+
     void toast(String s) {
         runOnUiThread(() -> Toast.makeText(this, s, Toast.LENGTH_SHORT).show());
     }
@@ -383,7 +411,7 @@ public class MainActivity extends Activity {
                         + "# chat hello, keep it short" + NL
                         + "# sh ls -la   (runs on the CLOUD terminal VM, not this phone)" + NL
                         + "# cloudsh pwd" + NL
-                        + "# localsh echo on-device-only" + NL
+                        + "# localsh is DISABLED (cloud-only): use sh/cloudsh" + NL
                         + "# launch com.android.settings" + NL
                         + "# open https://example.com" + NL
                         + "# setting global always_finish_activities 0" + NL
@@ -397,7 +425,7 @@ public class MainActivity extends Activity {
                         + "Drop .apk files here and tap Install APKs in folder." + NL
                         + "New zips auto-run when dropped. Rule edits auto-apply (no tap needed)." + NL
                         + "'sh' rules run on the cloud terminal (see sannu7-cloud.json), never locally, unless local_termux=true." + NL
-                        + "Use 'localsh' only for device file ops. Network work belongs in fetch/search/cloudsh." + NL
+                        + "CLOUD-ONLY: 'localsh' is disabled, no web cache is kept on this phone. All network work belongs in fetch/search/sh/cloudsh/chat (cloud)." + NL
                         + "Code extensions: zip with extension.dex + extension.txt (entry=<fully.qualified.Main>) implementing com.sannu7.harness.SannuExtension." + NL);
             }
         } catch (Throwable ignored) {
