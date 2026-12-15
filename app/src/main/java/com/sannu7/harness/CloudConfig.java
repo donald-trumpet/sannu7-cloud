@@ -21,10 +21,13 @@ public class CloudConfig {
     public String terminalEndpoint = "";     // e.g. https://YOUR-VM:8000
     public String terminalApiKey = "";
 
-    // chat LLM (any OpenAI-compatible /v1/chat/completions). Empty = not configured.
-    public String llmEndpoint = "";          // e.g. https://api.openai.com/v1/chat/completions
+    // Chat LLM default: Muse Ember 1.1 free via OpenRouter (streaming +
+    // throughput routing on by default, so it feels as fast as GPT).
+    // llmApiKey is the ONLY thing the user must paste in once (their own
+    // free OpenRouter key) — no agent can invent or read their secret.
+    public String llmEndpoint = "https://openrouter.ai/api/v1/chat/completions";
     public String llmApiKey = "";
-    public String llmModel = "gpt-4o-mini";
+    public String llmModel = "meta/muse-ember-1.1:free";
     // Speed parity with GPT: stream tokens as they arrive (first token in ~1-3s
     // instead of staring at a blank screen for the whole reply) and cap reply
     // length, so a slow/free model cannot ramble for 60s on one answer.
@@ -83,9 +86,9 @@ public class CloudConfig {
                 + "  \"gzip\": true,\n"
                 + "  \"terminal_endpoint\": \"\",\n"
                 + "  \"terminal_api_key\": \"my-secret\",\n"
-                + "  \"llm_endpoint\": \"\",\n"
+                + "  \"llm_endpoint\": \"https://openrouter.ai/api/v1/chat/completions\",\n"
                 + "  \"llm_api_key\": \"\",\n"
-                + "  \"llm_model\": \"gpt-4o-mini\",\n"
+                + "  \"llm_model\": \"meta/muse-ember-1.1:free\",\n"
                 + "  \"llm_stream\": true,\n"
                 + "  \"llm_max_tokens\": 1024,\n"
                 + "  \"sliding_window\": 4,\n"
