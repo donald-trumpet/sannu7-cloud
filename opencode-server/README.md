@@ -22,6 +22,19 @@ free, 41, which is the top OpenRouter `:free` model; the free GLM-5.3 is 32).
   `openrouter/meta/muse-ember-1.1:free` (add `OPENROUTER_API_KEY` to `.env`),
   or any other provider OpenCode supports via `/connect`.
 
+### Free tiers compared (all verified live, Dec 2026)
+
+| Model | AA | Free how | Limit |
+|---|---|---|---|
+| Gemini 4 Hydrogen (default above) | 54 | AI Studio free key, no card | Daily quota — the wall users hit |
+| Muse Ember 1.1 `:free` | 41 | OpenRouter free key | 20/min, 200/day |
+| Pollinations `openai-fast` (GPT-6 Luna classic) | 28 | **No key at all**, OpenAI-compatible `https://text.pollinations.ai/openai` | Anonymous ~1 req/5s, no daily wall — the unlimited-ish option (chat-grade; tool-calling for coding loops is unverified, so keep Gemini/Muse as the agent models) |
+
+Truly unlimited + hosted + AA > 41 does not exist today; unlimited beyond
+that means self-hosting open weights on your own VM (smaller models, AA < 41
+on a free-tier VM). Sannu7's built-in chat default is the Pollinations
+no-key endpoint for exactly this reason.
+
 ## Deploy (on the VM, ~5 minutes)
 
 Docker image is the official `ghcr.io/anomalyco/opencode` — **pin a 2.x tag**

@@ -21,17 +21,18 @@ public class CloudConfig {
     public String terminalEndpoint = "";     // e.g. https://YOUR-VM:8000
     public String terminalApiKey = "";
 
-    // Chat LLM default: Gemini 4 Hydrogen (AA Intelligence 54, FREE tier on
-    // Google AI Studio — no card, daily quota) via Google's OpenAI-compatible
-    // endpoint, streaming on. Beats Muse Ember 1.1 free (AA 41), which was
-    // verified the top OpenRouter :free model (GLM-5.3 free = 32, Nemotron
-    // Ultra free = 12). llmApiKey is the ONLY user step: paste a free
-    // AI Studio key once — no agent can invent or read their secret.
-    // To go back to Muse Ember free: endpoint https://openrouter.ai/api/v1/chat/completions
-    // + model meta/muse-ember-1.1:free + an OpenRouter key.
-    public String llmEndpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-    public String llmApiKey = "";
-    public String llmModel = "gemini-4-hydrogen";
+    // Chat LLM default: FREE + effectively UNLIMITED, no key at all —
+    // Pollinations OpenAI-compatible endpoint (model openai-fast, served as
+    // GPT-6 Luna classic; AA 28). Verified live: HTTP 200 with NO api key,
+    // anonymous tier (~1 req/5s, no daily wall). Trade-off vs intelligence:
+    // Gemini 4 Hydrogen free tier = AA 54 but DAILY quota (user hit the limit);
+    // Muse Ember OpenRouter :free = AA 41 but 200 req/day. To switch back:
+    // Gemini: https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+    //   + gemini-4-hydrogen + free AI Studio key. Muse: https://openrouter.ai/api/v1/chat/completions
+    //   + meta/muse-ember-1.1:free + OpenRouter key.
+    public String llmEndpoint = "https://text.pollinations.ai/openai/chat/completions";
+    public String llmApiKey = ""; // not needed for Pollinations anonymous tier
+    public String llmModel = "openai-fast";
     // Speed parity with GPT: stream tokens as they arrive (first token in ~1-3s
     // instead of staring at a blank screen for the whole reply) and cap reply
     // length, so a slow/free model cannot ramble for 60s on one answer.
@@ -90,9 +91,9 @@ public class CloudConfig {
                 + "  \"gzip\": true,\n"
                 + "  \"terminal_endpoint\": \"\",\n"
                 + "  \"terminal_api_key\": \"my-secret\",\n"
-                + "  \"llm_endpoint\": \"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions\",\n"
+                + "  \"llm_endpoint\": \"https://text.pollinations.ai/openai/chat/completions\",\n"
                 + "  \"llm_api_key\": \"\",\n"
-                + "  \"llm_model\": \"gemini-4-hydrogen\",\n"
+                + "  \"llm_model\": \"openai-fast\",\n"
                 + "  \"llm_stream\": true,\n"
                 + "  \"llm_max_tokens\": 1024,\n"
                 + "  \"sliding_window\": 4,\n"
@@ -110,7 +111,7 @@ public class CloudConfig {
                 + "     uvx open-terminal@latest run --host 0.0.0.0 --port 8000 --api-key my-secret\n"
                 + "   Then set terminal_endpoint to that URL. Phone sends only the command text.\n"
                 + "3) Chat LLM (optional): any OpenAI-compatible /v1/chat/completions URL + key.\n"
-                + "   Built-in default = Gemini 4 Hydrogen (AA 54) FREE on Google AI Studio (aistudio.google.com -> Get API key, no card; daily quota, not unlimited). Paste that key into llm_api_key. Streaming shows tokens live. No-card alternative: llm_endpoint=https://openrouter.ai/api/v1/chat/completions , llm_model=meta/muse-ember-1.1:free (AA 41, top OpenRouter :free, 20/min + 200/day).\n"
+                + "   Built-in default = Pollinations openai-fast (GPT-6 Luna, AA 28): FREE, NO key, no daily wall (anonymous ~1 req/5s) — the unlimited option. Higher-intelligence limited options: Gemini 4 Hydrogen (AA 54, Google AI Studio free key, daily quota; endpoint generativelanguage.googleapis.com/v1beta/openai/chat/completions) or Muse Ember 1.1:free (AA 41, OpenRouter key, 200/day). Streaming shows tokens live either way.\n"
                 + "4) CLOUD-ONLY always: 'sh' rules run on the VM, never on this phone (local_termux is ignored, localsh is disabled, and fetch/search keep no cache on phone storage).\n"
                 + "5) Full coding agent: deploy opencode-server/ from the Sannu7 repo on the same VM (docker compose, Gemini 4 Hydrogen free model), then drive it from the OpenCode Mobile APK on the phone. See opencode-server/README.md.\n"
                 + "Data: each action is ~1-10 KB on the phone. Pages are fetched on Jina servers.";
