@@ -83,6 +83,23 @@ Alternatives: SSH tunnel (`ssh -L 4096:localhost:4096 ubuntu@YOUR_VM_IP`
 from Termux, then the client uses `http://localhost:4096`), or a Cloudflare
 Tunnel (exact commands below). Never open port 4096 publicly in plain HTTP.
 
+**Cloudflare PERMANENT tunnel (recommended — automated, one run, fixed URL forever):**
+
+Create one API token (dash.cloudflare.com → My Profile → API Tokens → Create
+Token → Custom: Account `Cloudflare Tunnel` Edit + Zone `DNS` Edit), then put
+only these values in `.env` on the VM — the script does the rest (tunnel, DNS,
+token, generated Sannu7 config with URL+key+model). Nothing is typed into the
+phone app ever again; Sannu7 also never overwrites its config file once seeded.
+
+```bash
+# .env additions: CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=...
+#                 CF_ZONE_NAME=example.com  CF_HOSTNAME=opencode.example.com
+python3 provision-cloudflare.py        # prints: PERMANENT URL: https://opencode.example.com
+docker compose --profile tunnel up -d   # connector auto-restarts on reboot (restart: unless-stopped)
+# phone: copy ../sannu7-cloud.generated.json -> Sannu7 sannu7-cloud.json (once)
+# OpenCode Mobile server URL = the PERMANENT URL printed above
+```
+
 **Cloudflare quick tunnel (no account, URL changes every run):**
 
 ```bash
