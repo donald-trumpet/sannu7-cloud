@@ -1,0 +1,10 @@
+# Copy to cloudflared/config.yml on the VM after `cloudflared tunnel login`
+# + `cloudflared tunnel create sannu7-opencode`; fill in the printed tunnel UUID
+# and your hostname. The credentials file (<uuid>.json) sits next to this file.
+tunnel: PASTE_TUNNEL_UUID_FROM_CREATE
+credentials-file: /etc/cloudflared/PASTE_TUNNEL_UUID_FROM_CREATE.json
+
+ingress:
+  - hostname: opencode.example.com
+    service: http://localhost:4096
+  - service: http_status:404

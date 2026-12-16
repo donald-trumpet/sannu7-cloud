@@ -100,6 +100,32 @@ docker compose --profile tunnel up -d   # connector auto-restarts on reboot (res
 # OpenCode Mobile server URL = the PERMANENT URL printed above
 ```
 
+**Method B — browser login, NO API token (locally-managed tunnel):**
+
+`cloudflared tunnel login` opens Cloudflare's login in YOUR browser only —
+you authenticate there (password/2FA never touches this machine's chat or
+scripts), and it writes `cert.pem` locally. Run the login on a machine with a
+browser (PC/Mac), then copy the credentials folder to the VM:
+
+```bash
+# on your PC/Mac with a browser (install cloudflared there first):
+cloudflared tunnel login        # browser opens -> log in to Cloudflare -> Authorize
+cloudflared tunnel create sannu7-opencode   # prints a UUID + writes <uuid>.json
+cloudflared tunnel route dns sannu7-opencode opencode.example.com
+scp -r ~/.cloudflared ubuntu@YOUR_VM_IP:/opt/opencode/cloudflared
+# on the VM:
+cp cloudflared/config.yml.example cloudflared/config.yml
+#   edit config.yml: tunnel: <UUID>, credentials-file: /etc/cloudflared/<UUID>.json
+#                    hostname: opencode.example.com
+docker compose --profile tunnel-local up -d
+docker compose logs -f cloudflared-local   # "Registered tunnel connection" = permanent URL live
+```
+
+Note on the localhost callback: `cloudflared tunnel login` finishes via a
+redirect to `http://localhost:<port>` **on the machine running it** — that's
+why the login step belongs on your PC/Mac browser machine, not opened from
+the phone browser (the callback would land on the phone, not the VM).
+
 **Cloudflare quick tunnel (no account, URL changes every run):**
 
 ```bash

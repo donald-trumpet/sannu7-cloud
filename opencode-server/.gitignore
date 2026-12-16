@@ -1,3 +1,7 @@
 .env
 workspace/
 !workspace/.gitkeep
+# cloudflared login credentials — account secrets, never commit
+cloudflared/*.json
+cloudflared/cert.pem
+cloudflared/config.yml

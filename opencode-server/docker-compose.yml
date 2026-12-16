@@ -43,5 +43,19 @@ services:
     network_mode: host
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
 
+  # METHOD B (no API token): locally-managed tunnel after `cloudflared tunnel login`
+  # in your own browser (see DEPLOY.md). Credentials from login+create live in
+  # ./cloudflared/ on the VM (cert.pem + <uuid>.json) — gitignored, never commit.
+  #   docker compose --profile tunnel-local up -d
+  cloudflared-local:
+    image: cloudflare/cloudflared:latest
+    container_name: opencode-tunnel-local
+    restart: unless-stopped
+    profiles: ["tunnel-local"]
+    network_mode: host
+    volumes:
+      - ./cloudflared:/etc/cloudflared:ro
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+
 volumes:
   opencode-home:
