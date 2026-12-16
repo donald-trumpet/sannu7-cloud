@@ -37,6 +37,8 @@ no-key endpoint for exactly this reason.
 
 ## Deploy (on the VM, ~5 minutes)
 
+Exact copy-paste commands: **[DEPLOY.md](DEPLOY.md)** (+ one-shot `install-on-vm.sh`).
+
 Docker image is the official `ghcr.io/anomalyco/opencode` — **pin a 2.x tag**
 (done: `2.5.1`); unversioned `latest` currently tracks OpenCode v1.
 
