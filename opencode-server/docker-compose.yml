@@ -27,5 +27,21 @@ services:
       - ./workspace:/workspace
     working_dir: /workspace
 
+  # OPTIONAL Cloudflare Tunnel (named tunnel, persistent hostname):
+  # 1) dash.cloudflare.com -> Zero Trust -> Networks -> Tunnels -> Create tunnel
+  #    (name: sannu7-opencode), add Public Hostname e.g. opencode.example.com
+  #    -> http://localhost:4096, copy the tunnel TOKEN it shows.
+  # 2) Put it in .env: CLOUDFLARE_TUNNEL_TOKEN=<token>
+  # 3) docker compose --profile tunnel up -d
+  # Phone then uses https://opencode.example.com (+ username/password).
+  # No-account quick tunnel instead: see DEPLOY.md step 6.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: opencode-tunnel
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    network_mode: host
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
 volumes:
   opencode-home:

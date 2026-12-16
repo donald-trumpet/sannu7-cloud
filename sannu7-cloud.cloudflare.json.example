@@ -1,0 +1,15 @@
+{
+  "jina_key": "",
+  "fetch_proxy": "https://r.jina.ai/",
+  "fetch_max_tokens": 2000,
+  "gzip": true,
+  "terminal_endpoint": "",
+  "terminal_api_key": "my-secret",
+  "llm_endpoint": "https://api.cloudflare.com/client/v4/accounts/PASTE_ACCOUNT_ID/ai/v1/chat/completions",
+  "llm_api_key": "",
+  "llm_model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "llm_stream": true,
+  "llm_max_tokens": 1024,
+  "sliding_window": 4,
+  "local_termux": false
+}

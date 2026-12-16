@@ -81,7 +81,26 @@ account**. Then in **OpenCode Mobile**: server URL =
 
 Alternatives: SSH tunnel (`ssh -L 4096:localhost:4096 ubuntu@YOUR_VM_IP`
 from Termux, then the client uses `http://localhost:4096`), or a Cloudflare
-Tunnel to `http://localhost:4096`. Never open port 4096 publicly in plain HTTP.
+Tunnel (exact commands below). Never open port 4096 publicly in plain HTTP.
+
+**Cloudflare quick tunnel (no account, URL changes every run):**
+
+```bash
+docker run -it --rm --network host cloudflare/cloudflared tunnel --url http://localhost:4096
+# prints: https://<random-words>.trycloudflare.com  <- use this as the server URL in OpenCode Mobile
+```
+
+**Cloudflare named tunnel (persistent URL, needs a free Cloudflare account):**
+
+```bash
+# 1) dash.cloudflare.com -> Zero Trust -> Networks -> Tunnels -> Create tunnel
+#    name: sannu7-opencode | Public Hostname: opencode.YOURDOMAIN.com -> http://localhost:4096
+#    copy the TOKEN shown there, then on the VM:
+echo 'CLOUDFLARE_TUNNEL_TOKEN=<paste-token>' >> .env
+docker compose --profile tunnel up -d
+docker compose logs -f cloudflared   # look for "Registered tunnel connection"
+# Phone (OpenCode Mobile): server URL = https://opencode.YOURDOMAIN.com
+```
 
 ## 7. Verify end-to-end from the phone
 
