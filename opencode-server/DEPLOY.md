@@ -100,7 +100,35 @@ docker compose --profile tunnel up -d   # connector auto-restarts on reboot (res
 # OpenCode Mobile server URL = the PERMANENT URL printed above
 ```
 
-**100% automated, no API token (recommended — token-free end to end):**
+## No PC? Run it in a GitHub Codespace (headless)
+
+Neither Codespaces (max lifetime 12 h, idle 30 min–4 h) nor Kaggle (~12 h
+sessions) can host something *permanent* — they're ephemeral. So use the
+Codespace as the **provisioner** (it runs headless, no browser needed), and
+host the server on a **persistent VM**. Free + permanent: Oracle Cloud Always
+Free (Ampere A1, 2 OCPU/12 GB, life of account) — create one instance in the
+Oracle console (Ubuntu 22.04/24.04), no secrets in chat; the console login is yours.
+
+In the Codespace terminal (set as Codespaces secrets if you prefer, then `gh
+codespace ssh`-free: just `export` them):
+
+```sh
+export CF_API_TOKEN=...        # Cloudflare token: Cloudflare Tunnel Edit + DNS Edit
+export CF_ACCOUNT_ID=...       # from dashboard -> URL or Account settings
+export CF_ZONE_NAME=example.com
+export CF_HOSTNAME=opencode.example.com
+export VM_SSH=ubuntu@203.0.113.5     # the Always Free VM's public IP + user
+sh provision-codespace.sh
+```
+
+It generates an SSH key **inside the Codespace**, prints the public key once
+(add it to the VM's `~/.ssh/authorized_keys` — a public key is not secret),
+creates the permanent tunnel + proxied DNS, deploys the server over SSH (token
+piped via stdin, never printed), and prints the permanent `https://` URL.
+Re-running is idempotent; the tunnel survives Codespace deletion because it
+lives on the VM.
+
+**100% automated, no API token (recommended for PC users):**
 The API token is only needed for programmatic tunnel/DNS creation. Cloudflare's
 `cloudflared tunnel login` authenticates *you in your own browser* and creates
 a scoped credentials file — no token ever in chat, scripts, or logs.
