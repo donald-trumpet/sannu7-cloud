@@ -100,6 +100,20 @@ docker compose --profile tunnel up -d   # connector auto-restarts on reboot (res
 # OpenCode Mobile server URL = the PERMANENT URL printed above
 ```
 
+## No PC? 12-hour Codespace session, ZERO credentials (quick tunnel)
+
+No Cloudflare account, no API token, no DNS, no VM. In a Codespace terminal:
+
+```sh
+sh /workspace/opencode-server/provision-ephemeral.sh   # or the copied path
+```
+
+It installs opencode + cloudflared, starts `opencode serve`, opens a Cloudflare
+quick tunnel, and prints the URL/username/password. Valid only while the
+codespace runs (max 12 h; set idle timeout to 4 h and keep it active).
+Re-run for a new URL. For a *permanent* URL you still need a named tunnel
+(API token + domain) or a persistent VM — see the sections below.
+
 ## No PC? Run it in a GitHub Codespace (headless)
 
 Neither Codespaces (max lifetime 12 h, idle 30 min–4 h) nor Kaggle (~12 h
