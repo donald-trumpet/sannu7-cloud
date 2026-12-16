@@ -112,6 +112,7 @@ public class CloudConfig {
                 + "3) Chat LLM (optional): any OpenAI-compatible /v1/chat/completions URL + key.\n"
                 + "   Built-in default = Gemini 4 Hydrogen (AA 54) FREE on Google AI Studio (aistudio.google.com -> Get API key, no card; daily quota, not unlimited). Paste that key into llm_api_key. Streaming shows tokens live. No-card alternative: llm_endpoint=https://openrouter.ai/api/v1/chat/completions , llm_model=meta/muse-ember-1.1:free (AA 41, top OpenRouter :free, 20/min + 200/day).\n"
                 + "4) CLOUD-ONLY always: 'sh' rules run on the VM, never on this phone (local_termux is ignored, localsh is disabled, and fetch/search keep no cache on phone storage).\n"
+                + "5) Full coding agent: deploy opencode-server/ from the Sannu7 repo on the same VM (docker compose, Gemini 4 Hydrogen free model), then drive it from the OpenCode Mobile APK on the phone. See opencode-server/README.md.\n"
                 + "Data: each action is ~1-10 KB on the phone. Pages are fetched on Jina servers.";
     }
 }
