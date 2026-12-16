@@ -100,6 +100,27 @@ docker compose --profile tunnel up -d   # connector auto-restarts on reboot (res
 # OpenCode Mobile server URL = the PERMANENT URL printed above
 ```
 
+**100% automated, no API token (recommended — token-free end to end):**
+The API token is only needed for programmatic tunnel/DNS creation. Cloudflare's
+`cloudflared tunnel login` authenticates *you in your own browser* and creates
+a scoped credentials file — no token ever in chat, scripts, or logs.
+
+On your **PC/Mac** (has cloudflared + browser):
+
+```bash
+export VM_IP=ubuntu@203.0.113.5 CF_HOSTNAME=opencode.example.com
+sh provision-pc.sh        # browser login -> tunnel create -> DNS route -> scp creds
+```
+
+On the **VM**:
+
+```bash
+export CF_HOSTNAME=opencode.example.com
+sh provision-local.sh     # generates config.yml, starts tunnel+server,
+                          # writes ../sannu7-cloud.generated.json (no-key model)
+# => PERMANENT URL: https://opencode.example.com   (survives reboots)
+```
+
 **Method B — browser login, NO API token (locally-managed tunnel):**
 
 `cloudflared tunnel login` opens Cloudflare's login in YOUR browser only —
